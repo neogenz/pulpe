@@ -94,8 +94,8 @@ export class EncryptionController {
   @SkipClientKey()
   @Post('validate-key')
   @HttpCode(HttpStatus.NO_CONTENT)
-  // 5/min (docs/ENCRYPTION.md): this endpoint is a PIN oracle — with a stolen
-  // session, 10^4 PIN candidates at 30/min took ~5.5h; at 5/min it takes ~33h.
+  // Limits the calls. The different keys a user can try are limited in
+  // AesGcmCryptoService, on every route (docs/ENCRYPTION.md).
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @ApiOperation({ summary: 'Verify that a client key can decrypt user data' })
   @ApiResponse({

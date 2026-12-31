@@ -1,4 +1,12 @@
-import { describe, expect, it, mock, spyOn } from 'bun:test';
+import {
+  afterEach,
+  describe,
+  expect,
+  it,
+  mock,
+  setSystemTime,
+  spyOn,
+} from 'bun:test';
 import { randomBytes } from 'node:crypto';
 import type { ClsService } from 'nestjs-cls';
 import type { AuthenticatedSupabaseClient } from '@modules/supabase/supabase.service';
@@ -17,6 +25,7 @@ const MASTER_KEY = 'a1'.repeat(32);
 const SALT = 'ab'.repeat(16);
 const RECOVERY_KEY_FORMAT = /^[A-Z2-7]{4}(-[A-Z2-7]{4})+$/;
 const KEY_REFUSED = { code: 'ERR_ENCRYPTION_KEY_CHECK_FAILED' };
+const TOO_MANY_KEYS = { code: 'HTTP_429', status: 429 };
 
 const uuid = (index: number) =>
   `00000000-0000-4000-8000-${index.toString(16).padStart(12, '0')}`;
@@ -466,6 +475,190 @@ describe('AesGcmCryptoService', () => {
         KEY_REFUSED,
       );
     });
+  });
+
+  describe('number of different keys tried', () => {
+    afterEach(() => {
+      setSystemTime();
+    });
+
+    const openVault = async () =>
+      build({ row: { key_check: await keyCheckOf(CLIENT_KEY) } }).service;
+    /** The key as another request brings it: each one reads its own header. */
+    const rightKey = () => Buffer.from(CLIENT_KEY);
+    const wrongKeys = (count: number) =>
+      Array.from({ length: count }, () => randomBytes(32));
+    const answerOf = (attempt: Promise<unknown>) =>
+      attempt.then(
+        () => 'opened',
+        (error: { code: string }) => error.code,
+      );
+    const readAll = (service: AesGcmCryptoService, keys: Buffer[]) =>
+      Promise.all(keys.map((key) => answerOf(service.getUserDEK(USER, key))));
+
+    type Open = (service: AesGcmCryptoService, key: Buffer) => Promise<unknown>;
+    const routes: [string, Open][] = [
+      ['a read', (service, key) => service.getUserDEK(USER, key)],
+      ['a write', (service, key) => service.ensureUserDEK(USER, key)],
+      [
+        'the PIN screen',
+        (service, key) => service.verifyExistingKeyCheck(USER, key),
+      ],
+      [
+        'the PIN change',
+        (service, key) =>
+          service.changePinRekey(USER, key, NEW_CLIENT_KEY, dataClient()),
+      ],
+    ];
+
+    it.each(routes)(
+      'counts the keys of %s with the others, and refuses the sixth',
+      async (_route, open) => {
+        const service = await openVault();
+        const [first, ...others] = wrongKeys(6);
+
+        await answerOf(open(service, first));
+
+        expect(await readAll(service, others)).toEqual([
+          ...Array(4).fill(KEY_REFUSED.code),
+          TOO_MANY_KEYS.code,
+        ]);
+      },
+    );
+
+    it.each(routes)(
+      'refuses the right key too on %s, even remembered: its answer would give it away',
+      async (_route, open) => {
+        const service = await openVault();
+        await service.getUserDEK(USER, rightKey());
+
+        await readAll(service, wrongKeys(5));
+
+        await expect(open(service, rightKey())).rejects.toMatchObject(
+          TOO_MANY_KEYS,
+        );
+      },
+    );
+
+    it.each([
+      ['remembered', true],
+      ['not remembered', false],
+    ])(
+      'lets five through when fifty arrive at once, the right one %s in the middle',
+      async (_case, isRemembered) => {
+        const service = await openVault();
+        if (isRemembered) await service.getUserDEK(USER, rightKey());
+        const keys = wrongKeys(50);
+        keys[25] = rightKey();
+
+        expect(await readAll(service, keys)).toEqual([
+          ...Array(5).fill(KEY_REFUSED.code),
+          ...Array(45).fill(TOO_MANY_KEYS.code),
+        ]);
+      },
+    );
+
+    it('counts one old key once, however often a device sends it', async () => {
+      const service = await openVault();
+      const [oldKey] = wrongKeys(1);
+
+      expect(await readAll(service, Array(50).fill(oldKey))).toEqual(
+        Array(50).fill(KEY_REFUSED.code),
+      );
+      expect(await readAll(service, [rightKey()])).toEqual(['opened']);
+    });
+
+    it('does not count a key wiped at the end of its request', async () => {
+      const service = await openVault();
+      await readAll(service, [Buffer.alloc(32), ...wrongKeys(4)]);
+
+      expect(await readAll(service, wrongKeys(1))).toEqual([KEY_REFUSED.code]);
+    });
+
+    it('does not count the right key, whose requests all pass after four mistakes', async () => {
+      const service = await openVault();
+      await readAll(service, wrongKeys(4));
+
+      expect(
+        await readAll(service, Array.from({ length: 10 }, rightKey)),
+      ).toEqual(Array(10).fill('opened'));
+      expect(await readAll(service, wrongKeys(1))).toEqual([KEY_REFUSED.code]);
+    });
+
+    it('does not count the key that has just created the vault', async () => {
+      const { service } = build();
+      await service.getUserDEK(USER, rightKey());
+      await service.createRecoveryKey(USER, rightKey(), dataClient());
+
+      await readAll(service, wrongKeys(5));
+
+      expect(await readAll(service, [rightKey()])).toEqual([
+        TOO_MANY_KEYS.code,
+      ]);
+    });
+
+    it('accepts the new key right after a recovery, despite earlier mistakes', async () => {
+      const { service, recoveryKey } = await vaultWithRecoveryKey();
+      await readAll(service, wrongKeys(5));
+
+      await service.recoverWithKey(
+        USER,
+        recoveryKey,
+        NEW_CLIENT_KEY,
+        dataClient(),
+      );
+
+      expect(await readAll(service, [NEW_CLIENT_KEY])).toEqual(['opened']);
+    });
+
+    it('accepts keys again a minute after the first mistakes', async () => {
+      const service = await openVault();
+      const start = new Date('2026-12-31T12:00:00Z');
+      setSystemTime(start);
+      await readAll(service, wrongKeys(5));
+
+      setSystemTime(new Date(start.getTime() + 59_999));
+      expect(await readAll(service, [rightKey()])).toEqual([
+        TOO_MANY_KEYS.code,
+      ]);
+
+      setSystemTime(new Date(start.getTime() + 60_000));
+      expect(await readAll(service, [rightKey()])).toEqual(['opened']);
+    });
+
+    it('leaves the other users alone', async () => {
+      const service = await openVault();
+      await readAll(service, wrongKeys(6));
+
+      await expect(
+        service.getUserDEK('another-user', rightKey()),
+      ).rejects.toMatchObject(KEY_REFUSED);
+    });
+
+    it.each([
+      ['new', false],
+      ['remembered', true],
+    ])(
+      'lets a request finish once its %s key was accepted, even when the key is no longer remembered',
+      async (_case, isRemembered) => {
+        const service = await openVault();
+        const start = new Date('2026-12-31T12:00:00Z');
+        setSystemTime(start);
+        if (isRemembered) await service.getUserDEK(USER, rightKey());
+        const requestKey = rightKey();
+        await service.getUserDEK(USER, requestKey);
+        setSystemTime(new Date(start.getTime() + 5 * 60_000));
+
+        await readAll(service, wrongKeys(5));
+
+        expect(await answerOf(service.ensureUserDEK(USER, requestKey))).toBe(
+          'opened',
+        );
+        expect(await answerOf(service.getUserDEK(USER, requestKey))).toBe(
+          'opened',
+        );
+      },
+    );
   });
 
   describe('getUserSalt', () => {

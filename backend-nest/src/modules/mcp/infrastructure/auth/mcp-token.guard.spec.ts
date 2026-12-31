@@ -1,5 +1,6 @@
 import { getLoggerToken } from 'nestjs-pino';
 import { describe, expect, it, mock } from 'bun:test';
+import { HttpException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import { SupabaseService } from '@modules/supabase/supabase.service';
@@ -114,12 +115,24 @@ describe('MCP connection of a request', () => {
     const { decision, request } = await runGuard({
       ensureDekFor: async (...args) => {
         seen.push(args);
-        throw new Error('wrong vault');
+        throw new HttpException('wrong vault', 400);
       },
     });
 
     expect(decision).toMatchObject({ status: 401, message: 'Unauthorized' });
     expect(seen).toEqual([[{ id: 'owner', clientKey: Buffer.alloc(32) }]]);
     expect(request.user).toBeUndefined();
+  });
+
+  it('says to wait, not to sign in again, when too many keys were tried', async () => {
+    const { decision, clientKey, setHeader } = await runGuard({
+      ensureDekFor: async () => {
+        throw new HttpException('Too many requests', 429);
+      },
+    });
+
+    expect(decision).toMatchObject({ status: 429 });
+    expect(setHeader).not.toHaveBeenCalled();
+    expect(clientKey).toEqual(Buffer.alloc(32));
   });
 });

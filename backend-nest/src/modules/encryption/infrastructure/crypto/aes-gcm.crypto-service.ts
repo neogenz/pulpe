@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   createCipheriv,
@@ -44,6 +44,16 @@ const KDF_ITERATIONS = 600_000;
 const HKDF_DIGEST = 'sha256';
 const DEK_CACHE_TTL_MS = 5 * 60 * 1000;
 const VAULT_VALIDATION_CONTEXT_KEY = 'encryption.validatedVaultCacheKey';
+const MAX_WRONG_KEYS = 5;
+const WRONG_KEYS_WINDOW_MS = 60_000;
+
+// The code of the request limiter, which the apps already know: iOS takes any
+// other one for a wrong key and turns Face ID off.
+const TOO_MANY_WRONG_KEYS: ErrorDefinition = {
+  code: 'HTTP_429',
+  message: () => 'Too many wrong client keys',
+  httpStatus: HttpStatus.TOO_MANY_REQUESTS,
+};
 
 // Base32 alphabet (RFC 4648, no padding) — avoids 0/O and 1/l ambiguity
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -62,6 +72,10 @@ export class AesGcmCryptoService implements EncryptionPort {
   readonly #masterKey: Buffer;
   readonly #wrappingKey: Buffer;
   readonly #dekCache = new Map<string, CachedDEK>();
+  /** Per user, when each key that has not opened the vault was first seen. */
+  readonly #wrongKeys = new Map<string, Map<string, number>>();
+  /** Each request has its own buffer: once accepted, it can finish. */
+  readonly #acceptedKeys = new WeakSet<Buffer>();
   readonly #repository: SupabaseEncryptionKeyRepository;
 
   constructor(
@@ -183,7 +197,7 @@ export class AesGcmCryptoService implements EncryptionPort {
 
   async ensureUserDEK(userId: string, clientKey: Buffer): Promise<Buffer> {
     const cacheKey = this.#buildCacheKey(userId, clientKey);
-    const cached = this.#cachedDEK(cacheKey);
+    const cached = this.#admitKey(userId, clientKey);
     if (cached && this.#isValidatedInCurrentRequest(cacheKey)) return cached;
 
     const row = await this.#ensureUserSalt(userId);
@@ -208,7 +222,7 @@ export class AesGcmCryptoService implements EncryptionPort {
   }
 
   async getUserDEK(userId: string, clientKey: Buffer): Promise<Buffer> {
-    const cached = this.#cachedDEK(this.#buildCacheKey(userId, clientKey));
+    const cached = this.#admitKey(userId, clientKey);
     if (cached) return cached;
 
     const refused = (reason: string) =>
@@ -229,8 +243,9 @@ export class AesGcmCryptoService implements EncryptionPort {
   }
 
   async ensureDemoUserDEK(userId: string): Promise<Buffer> {
-    const cacheKey = this.#buildCacheKey(userId, DEMO_CLIENT_KEY_BUFFER);
-    const cached = this.#cachedDEK(cacheKey);
+    const cached = this.#cachedDEK(
+      this.#buildCacheKey(userId, DEMO_CLIENT_KEY_BUFFER),
+    );
     if (cached) return cached;
 
     const row = await this.#ensureUserSalt(userId);
@@ -247,7 +262,7 @@ export class AesGcmCryptoService implements EncryptionPort {
       userId,
       this.generateKeyCheck(dek),
     );
-    this.#cacheDEK(cacheKey, dek);
+    this.#cacheDEK(userId, DEMO_CLIENT_KEY_BUFFER, dek);
     return dek;
   }
 
@@ -306,6 +321,7 @@ export class AesGcmCryptoService implements EncryptionPort {
     userId: string,
     clientKey: Buffer,
   ): Promise<boolean> {
+    this.#admitKey(userId, clientKey);
     const row = await this.#repository.findByUserId(userId);
     return row !== null && this.#openVault(userId, clientKey, row) !== null;
   }
@@ -355,7 +371,7 @@ export class AesGcmCryptoService implements EncryptionPort {
       }
 
       if (isInitialSetup) {
-        this.#cacheDEK(this.#buildCacheKey(userId, clientKey), dek);
+        this.#cacheDEK(userId, clientKey, dek);
       }
     } finally {
       raw.fill(0);
@@ -470,6 +486,7 @@ export class AesGcmCryptoService implements EncryptionPort {
         operation: `change_pin.${reason}`,
       });
 
+    this.#admitKey(userId, oldClientKey);
     const row = await this.#repository.findByUserId(userId);
     if (!row) {
       throw refused(
@@ -574,6 +591,8 @@ export class AesGcmCryptoService implements EncryptionPort {
     const { userId, oldDek, newDek, oldWrappedDEK, recoveryKey, supabase } =
       vault;
     this.#invalidateUserDEKCache(userId);
+    // The vault was just opened: the new key must not pay for earlier mistakes.
+    this.#wrongKeys.delete(userId);
     await this.#repository.updateWrappedDEK(userId, null);
 
     let keyCheck: string;
@@ -751,6 +770,38 @@ export class AesGcmCryptoService implements EncryptionPort {
   }
 
   /**
+   * The remembered key, if any. Past the limit even the right one is refused:
+   * accepted among refusals, it would give the PIN away. A new key counts as
+   * wrong before the vault is read, so that keys sent together do not all pass;
+   * `#cacheDEK` takes back the one that opens it.
+   */
+  #admitKey(userId: string, clientKey: Buffer): Buffer | undefined {
+    const cacheKey = this.#buildCacheKey(userId, clientKey);
+    const cached = this.#cachedDEK(cacheKey);
+    // A request that was refused can still read once its key has been wiped.
+    const isWiped = clientKey.every((byte) => byte === 0);
+    if (isWiped || this.#acceptedKeys.has(clientKey)) return cached;
+
+    const now = Date.now();
+    const wrongKeys = this.#wrongKeys.get(userId) ?? new Map<string, number>();
+    for (const [key, firstSeen] of wrongKeys) {
+      if (now - firstSeen >= WRONG_KEYS_WINDOW_MS) wrongKeys.delete(key);
+    }
+    if (!wrongKeys.has(cacheKey) && wrongKeys.size >= MAX_WRONG_KEYS) {
+      throw new BusinessException(TOO_MANY_WRONG_KEYS, undefined, {
+        userId,
+        operation: 'too_many_wrong_keys',
+      });
+    }
+    if (cached) {
+      this.#acceptedKeys.add(clientKey);
+    } else if (!wrongKeys.has(cacheKey)) {
+      this.#wrongKeys.set(userId, wrongKeys.set(cacheKey, now));
+    }
+    return cached;
+  }
+
+  /**
    * The key derived from this client key, or null when it does not open the
    * vault. Only a checked key is cached: a wrong one left behind would be
    * trusted by the next write.
@@ -765,11 +816,14 @@ export class AesGcmCryptoService implements EncryptionPort {
       dek.fill(0);
       return null;
     }
-    this.#cacheDEK(this.#buildCacheKey(userId, clientKey), dek);
+    this.#cacheDEK(userId, clientKey, dek);
     return dek;
   }
 
-  #cacheDEK(cacheKey: string, dek: Buffer): void {
+  #cacheDEK(userId: string, clientKey: Buffer, dek: Buffer): void {
+    const cacheKey = this.#buildCacheKey(userId, clientKey);
+    this.#wrongKeys.get(userId)?.delete(cacheKey);
+    this.#acceptedKeys.add(clientKey);
     this.#dekCache.set(cacheKey, {
       dek,
       expiry: Date.now() + DEK_CACHE_TTL_MS,

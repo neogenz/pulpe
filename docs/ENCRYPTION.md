@@ -236,7 +236,14 @@ Côté web, `client-key.interceptor.ts` efface la clé stockée puis affiche l'�
 
 ### Rate limiting
 
-L'endpoint `validate-key` est limité à 5 tentatives par minute par utilisateur pour prévenir le brute-force.
+Un utilisateur peut essayer au plus 5 clés fausses différentes par minute, toutes routes confondues : écran du PIN, changement de PIN, lectures, écritures et MCP. Au-delà, le serveur répond 429, comme le limiteur de requêtes, jusqu'à ce que la plus ancienne des cinq ait une minute. Parcourir les 10 000 codes prend donc plus de 33 heures.
+
+- **Ce qui compte, c'est la clé, pas l'appel.** Un appareil qui renvoie en boucle son ancienne clé après un changement de PIN compte pour une seule.
+- **La bonne clé est refusée aussi pendant ce temps**, même déjà en cache : une réponse correcte au milieu des refus désignerait le bon code. Une session volée peut donc empêcher son propriétaire de lire ses données tant qu'elle envoie de mauvaises clés. C'est le prix accepté pour protéger le code.
+- Une requête dont la clé a déjà été acceptée se termine normalement.
+- Le compteur vit dans la mémoire du serveur : il suppose une seule instance (`numReplicas: 1`) et repart de zéro à chaque déploiement.
+
+`validate-key` garde en plus sa limite de 5 appels par minute, et `change-pin` la sienne, de 5 appels par heure.
 
 ### Endpoints
 
@@ -253,7 +260,7 @@ Cependant, l'architecture split-key atténue ce risque : DEK = HKDF(clientKey + 
 De plus :
 
 - La table `user_encryption_key` est accessible uniquement au `service_role` (`REVOKE ALL` sur les rôles `authenticated` et `anon`)
-- Le brute-force en ligne est bloqué par le rate limiting (5 tentatives/min sur `validate-key`)
+- Le brute-force en ligne est freiné par la limite de clés fausses (voir [Vérification du code PIN](#vérification-du-code-pin-key-check-canary))
 - La constante `pinLength` dans `CryptoService` est fixée à 4 chiffres (peut être augmentée si la réglementation l'exige)
 
 ## Absence d'AAD sur les ciphertexts de montants (risque accepté)
