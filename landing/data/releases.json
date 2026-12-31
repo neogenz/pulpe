@@ -1,5 +1,59 @@
 [
   {
+    "version": "0.68.2",
+    "date": "2026-12-31",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.68.2",
+    "platforms": ["web"],
+    "changes": {
+      "features": [
+        {
+          "title": "Pulpe est sur le Play Store",
+          "description": "Le lien « Android », en bas de pulpe.app, ouvre la fiche de l’app : plus besoin de rejoindre un test pour l’installer."
+        }
+      ],
+      "fixes": [],
+      "technical": []
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [
+            {
+              "title": "Pulpe is on the Play Store",
+              "description": "The “Android” link at the bottom of pulpe.app opens the app’s listing: you no longer have to join a test to install it."
+            }
+          ],
+          "fixes": [],
+          "technical": []
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [
+            {
+              "title": "Pulpe ist im Play Store",
+              "description": "Der Link «Android» unten auf pulpe.app öffnet die Seite der App: Du musst keinem Test mehr beitreten, um sie zu installieren."
+            }
+          ],
+          "fixes": [],
+          "technical": []
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [
+            {
+              "title": "Pulpe è sul Play Store",
+              "description": "Il link «Android» in fondo a pulpe.app apre la scheda dell’app: non serve più partecipare a un test per installarla."
+            }
+          ],
+          "fixes": [],
+          "technical": []
+        }
+      }
+    }
+  },
+  {
     "version": "0.68.0",
     "iosVersion": "1.15.0",
     "date": "2026-12-30",

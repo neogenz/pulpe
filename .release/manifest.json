@@ -1,4 +1,4 @@
 {
-  "productVersion": "0.68.1",
-  "githubReleaseNotes": "## v0.68.1\n\n### Corrections\n\n- **Code PIN mieux protégé** — Après cinq codes faux différents en une minute, Pulpe te fait attendre jusqu’à une minute avant un nouvel essai, sur tous tes appareils.\n\n---\n\n_[Roadmap](https://github.com/neogenz/pulpe/milestones) — [Issues](https://github.com/neogenz/pulpe/issues)_\n"
+  "productVersion": "0.68.2",
+  "githubReleaseNotes": "## v0.68.2\n\n### Nouveautés\n\n- **Pulpe est sur le Play Store** — Le lien « Android », en bas de pulpe.app, ouvre la fiche de l’app : plus besoin de rejoindre un test pour l’installer.\n\n---\n\n_[Roadmap](https://github.com/neogenz/pulpe/milestones) — [Issues](https://github.com/neogenz/pulpe/issues)_\n"
 }

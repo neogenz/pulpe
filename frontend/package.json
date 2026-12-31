@@ -1,6 +1,6 @@
 {
   "name": "pulpe-frontend",
-  "version": "0.68.1",
+  "version": "0.68.2",
   "license": "AGPL-3.0-only",
   "scripts": {
     "ng": "ng",
