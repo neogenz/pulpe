@@ -3,7 +3,12 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { LOCALES } from "../lib/i18n";
-import { angularUrl, appStoreCampaignUrl, IOS_APP_URL } from "../lib/config";
+import {
+  ANDROID_PLAY_STORE_URL,
+  angularUrl,
+  appStoreCampaignUrl,
+  IOS_APP_URL,
+} from "../lib/config";
 import { socialPreviewFile, socialPreviewImage } from "../lib/metadata";
 import {
   ASSISTANT_ROUTE,
@@ -413,10 +418,7 @@ describe("landing accessibility contracts", () => {
     assert.match(appStore, />Download on the App Store</);
   });
 
-  it("leaves the hero to sign-up, with /android a footer link away", async () => {
-    // The closed test reads as a developer thing to newcomers: Android
-    // visitors get the web app from the hero. "keeps the app and assistant
-    // links in every language" checks the footer link to /android.
+  it("leaves the hero to sign-up, with the Android app in the footer", async () => {
     const html = await renderPage(<Home locale="fr" />);
     const hero = html.split('<section id="hero"')[1].split("</section>")[0];
     assert.doesNotMatch(hero, /android/i);
@@ -874,13 +876,7 @@ describe("landing accessibility contracts", () => {
         <Platforms dict={CATALOGS[locale].home.platforms} locale={locale} />,
       );
       assert.ok(html.includes(IOS_APP_URL));
-      assert.ok(
-        html.includes(
-          locale === "fr"
-            ? 'href="/android"'
-            : 'href="/' + locale + '/android"',
-        ),
-      );
+      assert.ok(html.includes(`href="${ANDROID_PLAY_STORE_URL}"`));
       assert.ok(html.includes("/welcome?utm_source=landing"));
       assert.match(
         html,
@@ -1189,7 +1185,34 @@ describe("landing accessibility contracts", () => {
     }
   });
 
-  it("ships the portrait that the home and Android pages show", () => {
+  it("sends phones and old /android links to their store", () => {
+    const { redirects } = JSON.parse(
+      readFileSync(new URL("../vercel.json", import.meta.url), "utf8"),
+    ) as {
+      redirects: Array<{
+        source: string;
+        has?: Array<{ value: string }>;
+        destination: string;
+      }>;
+    };
+    // Vercel applies the first rule that matches.
+    const destination = (path: string, userAgent = "") =>
+      redirects.find(
+        ({ source, has = [] }) =>
+          source === path &&
+          has.every(({ value }) => new RegExp(`^${value}$`).test(userAgent)),
+      )?.destination;
+
+    const pixel = "Mozilla/5.0 (Linux; Android 16; Pixel 9) Mobile Safari";
+    const iPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)";
+    assert.equal(destination("/telecharger", pixel), ANDROID_PLAY_STORE_URL);
+    assert.ok(destination("/telecharger", iPhone)?.startsWith(IOS_APP_URL));
+    assert.equal(destination("/telecharger", "Mozilla/5.0 (Macintosh)"), "/");
+    assert.equal(destination("/android"), ANDROID_PLAY_STORE_URL);
+    assert.equal(destination("/:lang/android"), ANDROID_PLAY_STORE_URL);
+  });
+
+  it("ships the portrait that the home page shows", () => {
     assert.ok(
       existsSync(new URL("../public/maxime-portrait.webp", import.meta.url)),
     );

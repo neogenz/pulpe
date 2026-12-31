@@ -34,7 +34,7 @@ const article: Article = {
           ["Prix", "Gratuit, sans plafond", "Gratuit (associatif)"],
           ["Éditeur", "Projet solo, code public", "Budget-conseil Suisse"],
           ["Langue", "FR, EN, DE, IT", "Français"],
-          ["Plateforme", "Web + iPhone natif", "App mobile"],
+          ["Plateforme", "Web, iPhone et Android", "App mobile"],
           ["Banque", "Non", "Non"],
           ["Angle", "Planifier l’année", "Suivre le mois du ménage"],
           ["Foyer partagé", "—", "Même compte pour la famille"],

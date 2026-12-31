@@ -29,7 +29,29 @@
     },
     {
       "source": "/telecharger",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*Android.*"
+        }
+      ],
+      "destination": "https://play.google.com/store/apps/details?id=app.pulpe.android",
+      "permanent": false
+    },
+    {
+      "source": "/telecharger",
       "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/android",
+      "destination": "https://play.google.com/store/apps/details?id=app.pulpe.android",
+      "permanent": false
+    },
+    {
+      "source": "/:lang/android",
+      "destination": "https://play.google.com/store/apps/details?id=app.pulpe.android",
       "permanent": false
     }
   ],

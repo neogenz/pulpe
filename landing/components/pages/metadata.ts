@@ -4,7 +4,6 @@ import type { Locale } from "@/lib/i18n";
 import { pageMetadata, rootMetadata } from "@/lib/metadata";
 import {
   alternatesFor,
-  ANDROID_ROUTE,
   ASSISTANT_ROUTE,
   GUIDE_ROUTE,
   type Route,
@@ -27,7 +26,7 @@ export async function homeMetadata(locale: Locale): Promise<Metadata> {
 async function sectionMetadata(
   locale: Locale,
   route: Route,
-  section: "changelog" | "support" | "guide" | "assistant" | "androidBeta",
+  section: "changelog" | "support" | "guide" | "assistant",
   type?: "article",
 ): Promise<Metadata> {
   const { metaTitle, metaDescription } = (await getDictionary(locale))[section];
@@ -51,6 +50,3 @@ export const supportGuideMetadata = (locale: Locale) =>
 
 export const supportAssistantMetadata = (locale: Locale) =>
   sectionMetadata(locale, ASSISTANT_ROUTE, "assistant", "article");
-
-export const androidBetaMetadata = (locale: Locale) =>
-  sectionMetadata(locale, ANDROID_ROUTE, "androidBeta");

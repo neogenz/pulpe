@@ -266,6 +266,6 @@ Le surligneur feutre suit le texte sans modifier son flux. Il se dessine une foi
 - **Don't** transformer chaque section en grille de cartes égales avec badge et icône.
 - **Don't** utiliser de verre, grain, grande ombre noire ou gradient saturé sur les cartes de contenu.
 - **Don't** ajouter une deuxième famille typographique au landing.
-- **Don't** écrire une couleur en dur dans un composant : un token ou une variable de `globals.css` porte ses deux valeurs, claire et sombre. Seules exceptions : les couleurs de marque d'autres entreprises (Apple, Google, Android) et les maquettes de pages tierces, qui restent claires sous `.theme-light`.
+- **Don't** écrire une couleur en dur dans un composant : un token ou une variable de `globals.css` porte ses deux valeurs, claire et sombre. Seule exception : les couleurs de marque d'autres entreprises (Apple, Google, Android).
 - **Don't** employer le surligneur jaune pour une affirmation marketing non prouvée.
 - **Don't** introduire une grande couche floutée sur mobile lorsque des gradients locaux produisent le même résultat.

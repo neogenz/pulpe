@@ -37,7 +37,7 @@ const article: Article = {
             "Gratuit, sans plafond",
             "Gratuit limité, puis 6.90 / 11.90 CHF/mois",
           ],
-          ["Forme", "Web + iPhone natif", "PWA"],
+          ["Forme", "Web, iPhone et Android", "PWA"],
           ["Banque", "Saisie manuelle", "CSV, QR, pas de synchro forcée"],
           ["IA", "—", "BudgetAI (crédits selon l’offre)"],
           ["Angle", "Projection annuelle", "Suivi, import, analyses"],

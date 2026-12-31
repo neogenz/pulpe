@@ -20,7 +20,7 @@ const faq = [
   {
     question: "Quale app di budget è open source?",
     answer:
-      "Pulpe è open source (licenza AGPL-3.0) e si usa direttamente sul web o su iPhone. Actual Budget è open source con licenza MIT, ma bisogna installarla da soli.",
+      "Pulpe è open source (licenza AGPL-3.0) e si usa direttamente sul web, su iPhone o su Android. Actual Budget è open source con licenza MIT, ma bisogna installarla da soli.",
   },
   {
     question: "Come è stato fatto questo confronto?",
@@ -91,11 +91,11 @@ const article: Article = {
       <h2>Cosa non fa Pulpe</h2>
       <p>
         Pulpe non si collega a nessuna banca, non importa estratti e non
-        gestisce ancora un budget condiviso di coppia. L’app iPhone e l’app web
-        sono disponibili, l’app Android è in test. Porto avanti il progetto da
-        solo: è gratuito, senza pubblicità né abbonamento, e il codice sorgente
-        è pubblico. Se ti servono importazione o sincronizzazione, scegli lo
-        strumento che le offre: la tabella serve a questo.
+        gestisce ancora un budget condiviso di coppia. È disponibile sul web, su
+        iPhone e su Android. Porto avanti il progetto da solo: è gratuito, senza
+        pubblicità né abbonamento, e il codice sorgente è pubblico. Se ti
+        servono importazione o sincronizzazione, scegli lo strumento che le
+        offre: la tabella serve a questo.
       </p>
     </>
   ),

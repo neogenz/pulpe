@@ -168,7 +168,7 @@ describe("every landing page", () => {
   it("never gives an element two classes that contradict each other", () => {
     // `cn()` only joins classes. Between `hidden` and `inline-flex`, or `px-2` and
     // `px-4`, the order of the stylesheet decides, not the caller. A variant such
-    // as `max-sm:px-2` or `not-android:hidden` always wins.
+    // as `max-sm:px-2` or `not-ios:hidden` always wins.
     const families = [
       /^(hidden|contents|inline|(inline-)?(block|flex|grid))$/,
       /^text-(xs|sm|base|lg|\d?xl)$/,
