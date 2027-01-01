@@ -119,6 +119,8 @@ describe("a transfer line in the history", () => {
   });
 
   it("keeps its legend when a later entry already holds it", async () => {
+    // The year only shows outside the current one.
+    jest.useFakeTimers({ now: new Date(2026, 10, 20), advanceTimers: true });
     const { view } = await row(
       entry(
         { kind: "to", name: "Revolut" },
@@ -126,6 +128,7 @@ describe("a transfer line in the history", () => {
         new Date(2026, 10, 13, 10).toISOString(),
       ),
     );
+    jest.useRealTimers();
 
     expect(
       view.getByText("Déjà compris dans ta saisie du 13 novembre"),
