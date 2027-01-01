@@ -1,5 +1,59 @@
 [
   {
+    "version": "0.68.3",
+    "date": "2027-01-01",
+    "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.68.3",
+    "platforms": ["web"],
+    "changes": {
+      "features": [
+        {
+          "title": "Le Play Store depuis ton Android",
+          "description": "Sur pulpe.app, les boutons d’inscription ouvrent le Play Store quand tu viens d’un téléphone Android."
+        }
+      ],
+      "fixes": [],
+      "technical": []
+    },
+    "translations": {
+      "en": {
+        "changes": {
+          "features": [
+            {
+              "title": "The Play Store from your Android phone",
+              "description": "On pulpe.app, sign-up buttons open the Play Store when you visit from an Android phone."
+            }
+          ],
+          "fixes": [],
+          "technical": []
+        }
+      },
+      "de": {
+        "changes": {
+          "features": [
+            {
+              "title": "Der Play Store vom Android-Handy aus",
+              "description": "Auf pulpe.app öffnen die Anmelde-Buttons den Play Store, wenn du von einem Android-Handy kommst."
+            }
+          ],
+          "fixes": [],
+          "technical": []
+        }
+      },
+      "it": {
+        "changes": {
+          "features": [
+            {
+              "title": "Il Play Store dal tuo Android",
+              "description": "Su pulpe.app, i pulsanti di iscrizione aprono il Play Store quando arrivi da un telefono Android."
+            }
+          ],
+          "fixes": [],
+          "technical": []
+        }
+      }
+    }
+  },
+  {
     "version": "0.68.2",
     "date": "2026-12-31",
     "githubUrl": "https://github.com/neogenz/pulpe/releases/tag/v0.68.2",
