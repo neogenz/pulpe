@@ -67,9 +67,9 @@ describe("guide article layout contract", async () => {
   it("renders one single primary CTA inside the article", () => {
     const article = html.match(/<article[\s\S]*<\/article>/)?.[0];
     assert.ok(article, "the layout must wrap content in an <article>");
-    // One CTA per platform: web sign-up, and its App Store twin on iPhone.
+    // One CTA per platform: web sign-up, and its store twins on a phone.
     assert.equal(article.match(/data-cta-destination="\/signup"/g)?.length, 1);
-    assert.equal(article.match(/data-cta-name=/g)?.length, 2);
+    assert.equal(article.match(/data-cta-name=/g)?.length, 3);
   });
 
   it("emits a valid Article schema fed by the registry entry", () => {

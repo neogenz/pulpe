@@ -4,6 +4,7 @@ import type { Dictionary } from "../dictionary";
 // politeness formula. No narrow no-break space before `?` — that is French
 // typography only. Product terms follow the arrested lexicon in `docs/I18N.md`.
 const appStoreCta = "Download on the App Store";
+const playStoreCta = "Get it on the Play Store";
 
 const en: Dictionary = {
   site: {
@@ -35,6 +36,7 @@ const en: Dictionary = {
   common: {
     skipToContent: "Skip to content",
     appStoreCta,
+    playStoreCta,
   },
 
   header: {
@@ -45,6 +47,7 @@ const en: Dictionary = {
     homeAriaLabel: "Pulpe, home",
     cta: "Create my budget",
     appStoreCta,
+    playStoreCta,
     nav: {
       howItWorks: "How it works",
       platforms: "Apps",
@@ -78,7 +81,7 @@ const en: Dictionary = {
         "Plan your budget for the year and see what you have left to spend each month.",
       cta: "Create my budget for free",
       ctaShort: "Create my budget",
-      appStoreCtaShort: "Get the app",
+      downloadCtaShort: "Get the app",
       reassurance: "Free, no ads · No bank connection",
       demoCta: "Try without an account",
       sceneAlt:

@@ -11,15 +11,25 @@ import { HeroMountain } from "./HeroMountain";
 const PHONE_BUTTON =
   "max-[561px]:flex-auto max-[561px]:whitespace-nowrap max-[561px]:px-3 max-[561px]:text-sm";
 
+/** The short wording is what lets both buttons share that phone row. */
+const shortenedOnPhone = (full: string, short: string) => (
+  <>
+    <span className="max-[561px]:hidden">{full}</span>
+    <span className="min-[561px]:hidden">{short}</span>
+  </>
+);
+
 export function Hero({
   dict,
   yearBoardDict,
   appStoreLabel,
+  playStoreLabel,
   locale,
 }: {
   dict: Dictionary["home"]["hero"];
   yearBoardDict: Dictionary["home"]["yearBoard"];
   appStoreLabel: string;
+  playStoreLabel: string;
   locale: Locale;
 }) {
   // Chosen when the page is rendered, so the visitor never sees one picture
@@ -56,24 +66,15 @@ export function Hero({
                   glow
                   ctaName="commencer"
                   ctaLocation="hero"
-                  label={
-                    <>
-                      <span className="max-[561px]:hidden">{dict.cta}</span>
-                      <span className="min-[561px]:hidden">
-                        {dict.ctaShort}
-                      </span>
-                    </>
-                  }
-                  appStoreLabel={
-                    <>
-                      <span className="max-[561px]:hidden">
-                        {appStoreLabel}
-                      </span>
-                      <span className="min-[561px]:hidden">
-                        {dict.appStoreCtaShort}
-                      </span>
-                    </>
-                  }
+                  label={shortenedOnPhone(dict.cta, dict.ctaShort)}
+                  appStoreLabel={shortenedOnPhone(
+                    appStoreLabel,
+                    dict.downloadCtaShort,
+                  )}
+                  playStoreLabel={shortenedOnPhone(
+                    playStoreLabel,
+                    dict.downloadCtaShort,
+                  )}
                   className={PHONE_BUTTON}
                 />
                 {/* La démo répond au visiteur qui veut voir avant de s'inscrire.

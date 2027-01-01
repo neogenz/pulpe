@@ -389,12 +389,28 @@ describe("landing accessibility contracts", () => {
     assert.match(rootHtml, /<html[^>]* data-scroll-behavior="smooth"/);
   });
 
-  it("sends iPhone visitors to the App Store from the sign-up buttons", () => {
+  it("sends phones to their store from the sign-up buttons", () => {
     // Flagged before first paint, like `data-scrolled`, so no button swaps.
     assert.match(globalsCss, /@custom-variant ios \(html\[data-ios\] &\);/);
-    const iPhone = runHeaderScript("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)");
-    assert.ok(iPhone.flags.has("data-ios"));
-    assert.ok(!runHeaderScript("Mozilla/5.0 (iPad)").flags.has("data-ios"));
+    assert.match(
+      globalsCss,
+      /@custom-variant android \(html\[data-android\] &\);/,
+    );
+    const flags = (userAgent: string) => [...runHeaderScript(userAgent).flags];
+    assert.deepEqual(flags("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)"), [
+      "data-ios",
+    ]);
+    assert.deepEqual(
+      flags("Mozilla/5.0 (Linux; Android 16; Pixel 9) Mobile Safari/537.36"),
+      ["data-android"],
+    );
+    // Tablets and computers stay on web sign-up.
+    assert.deepEqual(flags("Mozilla/5.0 (iPad)"), []);
+    assert.deepEqual(
+      flags("Mozilla/5.0 (Linux; Android 16; SM-X710) Safari/537.36"),
+      [],
+    );
+    assert.deepEqual(flags("Mozilla/5.0 (Macintosh; Intel Mac OS X 15)"), []);
 
     const html = renderToStaticMarkup(
       <SignupCta
@@ -404,12 +420,13 @@ describe("landing accessibility contracts", () => {
         ctaLocation="hero"
         label="Create my budget for free"
         appStoreLabel={enDict.common.appStoreCta}
+        playStoreLabel={enDict.common.playStoreCta}
       />,
     );
-    const [web, appStore] = [...html.matchAll(/<a [^>]*>[^<]*<\/a>/g)].map(
-      (match) => match[0],
-    );
-    assert.match(web, /class="[^"]*\bios:hidden\b/);
+    const [web, appStore, playStore] = [
+      ...html.matchAll(/<a [^>]*>[^<]*<\/a>/g),
+    ].map((match) => match[0]);
+    assert.match(web, /class="[^"]* ios:hidden android:hidden[ "]/);
     assert.match(web, /href="[^"]*\/signup\?[^"]*lang=en"/);
     assert.match(web, /data-cta-destination="\/signup"/);
     assert.match(appStore, /class="[^"]*\bnot-ios:hidden\b/);
@@ -417,13 +434,28 @@ describe("landing accessibility contracts", () => {
     assert.ok(appStore.includes(`data-cta-destination="${IOS_APP_URL}"`));
     assert.match(appStore, /data-cta-name="commencer"/);
     assert.match(appStore, />Download on the App Store</);
+    assert.match(playStore, /class="[^"]* not-android:hidden[ "]/);
+    assert.ok(playStore.includes(`href="${ANDROID_PLAY_STORE_URL}"`));
+    assert.ok(
+      playStore.includes(`data-cta-destination="${ANDROID_PLAY_STORE_URL}"`),
+    );
+    assert.match(playStore, /data-cta-name="commencer"/);
+    assert.match(playStore, />Get it on the Play Store</);
   });
 
-  it("leaves the hero to sign-up, with the Android app in the footer", async () => {
+  it("offers each platform its sign-up in the hero, and every app in the footer", async () => {
     const html = await renderPage(<Home locale="fr" />);
     const hero = html.split('<section id="hero"')[1].split("</section>")[0];
-    assert.doesNotMatch(hero, /android/i);
-    assert.match(hero, /data-cta-name="commencer"/);
+    assert.deepEqual(
+      [
+        ...hero.matchAll(
+          /data-cta-name="commencer"[^>]* data-cta-destination="([^"]*)"/g,
+        ),
+      ].map(([, destination]) => destination),
+      ["/signup", IOS_APP_URL, ANDROID_PLAY_STORE_URL],
+    );
+    // The demo is the only other link.
+    assert.equal(hero.match(/<a /g)?.length, 4);
     assert.match(html, /<footer[\s\S]*id="platforms"/);
   });
 

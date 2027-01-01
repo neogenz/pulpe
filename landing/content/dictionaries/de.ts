@@ -5,6 +5,7 @@ import type { Dictionary } from "../dictionary";
 // 40 % länger als Französisch: Navigation, Buttons und Badges nehmen deshalb
 // die Kurzform. Produktbegriffe folgen dem Lexikon in `docs/I18N.md`.
 const appStoreCta = "Laden im App Store";
+const playStoreCta = "Im Play Store laden";
 
 const de: Dictionary = {
   site: {
@@ -37,6 +38,7 @@ const de: Dictionary = {
   common: {
     skipToContent: "Zum Inhalt springen",
     appStoreCta,
+    playStoreCta,
   },
 
   header: {
@@ -47,6 +49,7 @@ const de: Dictionary = {
     homeAriaLabel: "Pulpe, Startseite",
     cta: "Budget erstellen",
     appStoreCta,
+    playStoreCta,
     nav: {
       howItWorks: "So funktioniert’s",
       platforms: "Apps",
@@ -80,7 +83,7 @@ const de: Dictionary = {
         "Plane dein Budget fürs ganze Jahr und sieh jeden Monat, was dir zum Ausgeben bleibt.",
       cta: "Budget gratis erstellen",
       ctaShort: "Budget erstellen",
-      appStoreCtaShort: "App laden",
+      downloadCtaShort: "App laden",
       reassurance: "Gratis, ohne Werbung · Ohne Bankverbindung",
       demoCta: "Ohne Konto testen",
       sceneAlt: "Ein Bergweg führt im Abendlicht an den Fuss des Matterhorns.",

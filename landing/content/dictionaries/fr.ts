@@ -36,10 +36,11 @@ const testimonials: Testimonial[] = [
   },
 ];
 
-// Remplace l’inscription web sur iPhone : le bouton dit où il mène. Une
-// seule chaîne pour l’en-tête et les sections, qui la lisent chacun dans leur
-// tranche.
+// Remplacent l’inscription web sur iPhone et sur Android : le bouton dit où il
+// mène. Une seule chaîne par store pour l’en-tête et les sections, qui la lisent
+// chacun dans leur tranche.
 const appStoreCta = "Télécharger sur l’App Store";
+const playStoreCta = "Télécharger sur le Play Store";
 
 const fr = {
   site: {
@@ -75,6 +76,7 @@ const fr = {
   common: {
     skipToContent: "Aller au contenu",
     appStoreCta,
+    playStoreCta,
   },
 
   header: {
@@ -85,6 +87,7 @@ const fr = {
     homeAriaLabel: "Pulpe, accueil",
     cta: "Créer mon budget",
     appStoreCta,
+    playStoreCta,
     nav: {
       howItWorks: "Comment ça marche",
       platforms: "Applications",
@@ -118,7 +121,7 @@ const fr = {
         "Prépare ton budget sur l’année et vois ce qui te reste à dépenser chaque mois.",
       cta: "Créer mon budget gratuitement",
       ctaShort: "Créer mon budget",
-      appStoreCtaShort: "Télécharger l’app",
+      downloadCtaShort: "Télécharger l’app",
       reassurance: "Gratuit, sans pub · Sans connexion à ta banque",
       demoCta: "Essayer sans compte",
       sceneAlt:
