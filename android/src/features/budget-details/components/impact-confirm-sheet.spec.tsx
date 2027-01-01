@@ -369,6 +369,8 @@ describe("the account part of the block", () => {
 
 describe("the account lines of a transfer", () => {
   it("says which entry already holds the transfer, without a figure", async () => {
+    // The year only shows outside the current one.
+    jest.useFakeTimers({ now: new Date(2026, 10, 20), advanceTimers: true });
     const view = await renderBlock([
       {
         accountId: REVOLUT,
@@ -379,6 +381,7 @@ describe("the account lines of a transfer", () => {
         includedIn: new Date(2026, 10, 11, 10).toISOString(),
       },
     ]);
+    jest.useRealTimers();
 
     expect(
       view.getByText(
