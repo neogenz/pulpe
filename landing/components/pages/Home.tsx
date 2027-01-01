@@ -26,6 +26,7 @@ export async function Home({ locale }: { locale: Locale }) {
           dict={home.hero}
           yearBoardDict={home.yearBoard}
           appStoreLabel={dict.common.appStoreCta}
+          playStoreLabel={dict.common.playStoreCta}
           locale={locale}
         />
         <Testimonials dict={home.testimonials} />
@@ -43,7 +44,8 @@ export async function Home({ locale }: { locale: Locale }) {
                 ctaName="commencer_gratuitement"
                 ctaLocation="final_cta"
                 label={home.hero.ctaShort}
-                appStoreLabel={home.hero.appStoreCtaShort}
+                appStoreLabel={home.hero.downloadCtaShort}
+                playStoreLabel={home.hero.downloadCtaShort}
                 variant="inverse"
                 className="focus-on-dark mt-6 w-full sm:w-auto sm:min-w-64"
               />
@@ -58,6 +60,7 @@ export async function Home({ locale }: { locale: Locale }) {
       <StickyCTA
         label={home.stickyCta}
         appStoreLabel={dict.common.appStoreCta}
+        playStoreLabel={dict.common.playStoreCta}
         locale={locale}
       />
     </div>

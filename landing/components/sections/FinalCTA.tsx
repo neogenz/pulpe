@@ -6,10 +6,12 @@ import type { Locale } from "@/lib/i18n";
 export function FinalCTA({
   dict,
   appStoreLabel,
+  playStoreLabel,
   locale,
 }: {
   dict: Dictionary["home"]["finalCta"];
   appStoreLabel: string;
+  playStoreLabel: string;
   locale: Locale;
 }) {
   return (
@@ -42,6 +44,7 @@ export function FinalCTA({
               ctaLocation="final_cta"
               label={dict.cta}
               appStoreLabel={appStoreLabel}
+              playStoreLabel={playStoreLabel}
             />
           </div>
           <div className="mt-4">

@@ -150,6 +150,7 @@ export async function ArticleLayout({
                 ctaLocation="guide_article"
                 label={button}
                 appStoreLabel={dict.common.appStoreCta}
+                playStoreLabel={dict.common.playStoreCta}
               />
             </div>
           </article>

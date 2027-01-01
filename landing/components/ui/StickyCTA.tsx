@@ -8,10 +8,12 @@ import type { Locale } from "@/lib/i18n";
 export function StickyCTA({
   label,
   appStoreLabel,
+  playStoreLabel,
   locale,
 }: {
   label: string;
   appStoreLabel: string;
+  playStoreLabel: string;
   locale: Locale;
 }) {
   const [visible, setVisible] = useState(false);
@@ -107,6 +109,7 @@ export function StickyCTA({
           ctaLocation="sticky_cta"
           label={label}
           appStoreLabel={appStoreLabel}
+          playStoreLabel={playStoreLabel}
           tabIndex={visible ? undefined : -1}
         />
       </div>

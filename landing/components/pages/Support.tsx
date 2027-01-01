@@ -218,6 +218,7 @@ export async function Support({ locale }: { locale: Locale }) {
         <FinalCTA
           dict={dict.home.finalCta}
           appStoreLabel={dict.common.appStoreCta}
+          playStoreLabel={dict.common.playStoreCta}
           locale={locale}
         />
       </PageShell>

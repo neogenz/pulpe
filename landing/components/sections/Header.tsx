@@ -166,6 +166,7 @@ export function Header({
             ctaLocation="mobile_menu"
             label={dict.cta}
             appStoreLabel={dict.appStoreCta}
+            playStoreLabel={dict.playStoreCta}
           />
         </div>
       </nav>

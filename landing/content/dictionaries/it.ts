@@ -4,6 +4,7 @@ import type { Dictionary } from "../dictionary";
 // tipografia francese. I termini di prodotto seguono il lessico fissato in
 // `docs/I18N.md`.
 const appStoreCta = "Scarica sull’App Store";
+const playStoreCta = "Scarica dal Play Store";
 
 const it: Dictionary = {
   site: {
@@ -35,6 +36,7 @@ const it: Dictionary = {
   common: {
     skipToContent: "Vai al contenuto",
     appStoreCta,
+    playStoreCta,
   },
 
   header: {
@@ -45,6 +47,7 @@ const it: Dictionary = {
     homeAriaLabel: "Pulpe, pagina iniziale",
     cta: "Crea il mio budget",
     appStoreCta,
+    playStoreCta,
     nav: {
       howItWorks: "Come funziona",
       platforms: "App",
@@ -78,7 +81,7 @@ const it: Dictionary = {
         "Prepara il budget per tutto l’anno e vedi quanto ti resta da spendere ogni mese.",
       cta: "Crea il mio budget gratis",
       ctaShort: "Crea il mio budget",
-      appStoreCtaShort: "Scarica l’app",
+      downloadCtaShort: "Scarica l’app",
       reassurance: "Gratis, senza pubblicità · Nessun accesso alla banca",
       demoCta: "Prova senza account",
       sceneAlt:

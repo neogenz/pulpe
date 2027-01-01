@@ -30,16 +30,18 @@ const poppins = Poppins({
 // several seconds after first paint on mobile. A `useEffect` would leave the
 // navbar transparent in the meantime. Menu disclosure is native (`<details>`);
 // this script only supplies missing browser behavior and sets the scroll attribute on `<html>` before hydration. It also flags an
-// iPhone with `data-ios`, which points sign-up buttons at the App Store. iPads
-// stay on web sign-up: the app is iPhone-only, and iPadOS Safari reports itself
-// as a Mac anyway. The expected mismatch is suppressed on the root element.
-// Client navigation rebuilds the header, so listeners are delegated to the
-// document and look up elements per event.
+// iPhone with `data-ios` and an Android phone with `data-android`, which point
+// sign-up buttons at their store. Tablets stay on web sign-up: the iOS app is
+// iPhone-only, iPadOS Safari reports itself as a Mac anyway, and the Android
+// app is designed for phones. The expected mismatch is suppressed on the root
+// element. Client navigation rebuilds the header, so listeners are delegated to
+// the document and look up elements per event.
 // `toggle` does not bubble and is therefore captured.
 const headerScript = `(function(){
 if(window.pulpeHeaderReady)return;
 window.pulpeHeaderReady=1;
 if(/iPhone|iPod/.test(navigator.userAgent))document.documentElement.setAttribute('data-ios','');
+if(/Android.*Mobile/.test(navigator.userAgent))document.documentElement.setAttribute('data-android','');
 function nav(){return document.getElementById('${MOBILE_NAV_ID}');}
 function close(){var n=nav();if(n&&n.open)n.open=false;}
 document.addEventListener('toggle',function(e){

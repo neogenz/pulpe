@@ -37,8 +37,9 @@ function ThemedImage({
   );
 }
 
-// The picture shows the app the visitor's sign-up button opens: the iPhone app
-// on an iPhone, the web app everywhere else.
+// An iPhone shows the app its sign-up button opens. Everywhere else shows the
+// web app, Android phones included: the Android app has no light and dark pair
+// of pictures yet.
 export function HowItWorks({
   dict,
 }: {
