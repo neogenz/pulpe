@@ -1,4 +1,4 @@
 {
-  "productVersion": "0.68.2",
-  "githubReleaseNotes": "## v0.68.2\n\n### Nouveautés\n\n- **Pulpe est sur le Play Store** — Le lien « Android », en bas de pulpe.app, ouvre la fiche de l’app : plus besoin de rejoindre un test pour l’installer.\n\n---\n\n_[Roadmap](https://github.com/neogenz/pulpe/milestones) — [Issues](https://github.com/neogenz/pulpe/issues)_\n"
+  "productVersion": "0.68.3",
+  "githubReleaseNotes": "## v0.68.3\n\n### Nouveautés\n\n- **Le Play Store depuis ton Android** — Sur pulpe.app, les boutons d’inscription ouvrent le Play Store quand tu viens d’un téléphone Android.\n\n---\n\n_[Roadmap](https://github.com/neogenz/pulpe/milestones) — [Issues](https://github.com/neogenz/pulpe/issues)_\n"
 }
