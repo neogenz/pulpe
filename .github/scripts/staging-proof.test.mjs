@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   mkdirSync,
   mkdtempSync,
@@ -7,6 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -268,11 +270,10 @@ if (jq === -1) {
 }
 `;
 
+const read = (file) =>
+  readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
 const ignoreCommands = Object.fromEntries(
-  ["vercel.json", "landing/vercel.json"].map((file) => [
-    file,
-    readFileSync(new URL(`../../${file}`, import.meta.url), "utf8"),
-  ]),
+  ["vercel.json", "landing/vercel.json"].map((file) => [file, read(file)]),
 );
 
 // A pre-commit hook exports GIT_DIR and GIT_INDEX_FILE: inherited, they would
@@ -603,5 +604,147 @@ for (const [state, timesOut, reason] of [
       ),
       result.stderr,
     );
+  });
+}
+
+const smokeRun =
+  stagingWorkflow.indexOf("run: |\n", deploymentsEnd) + "run: |\n".length;
+const smokeScript = stagingWorkflow
+  .slice(smokeRun, stagingWorkflow.indexOf("\n  production:\n"))
+  .replace(/^ {10}/gm, "");
+const smokeEnv = [
+  ...stagingWorkflow
+    .slice(deploymentsEnd, smokeRun)
+    .matchAll(/^ {10}(\w+): \$\{\{ (.+) \}\}$/gm),
+];
+
+// Built from the sources, so a PR that removes a mark the smoke step looks for
+// fails here instead of on staging. The Angular build adds the script tag.
+const appPage = read("frontend/projects/webapp/src/index.html").replace(
+  "</body>",
+  '<script src="main-1A2B.js" type="module"></script></body>',
+);
+const [, siteName] = read("landing/lib/metadata.ts").match(
+  /applicationName: "(.+)"/,
+);
+const sitePage = `<meta name="application-name" content="${siteName}"/>`;
+
+const html = { "Content-Type": "text/html; charset=utf-8" };
+const script = { "Content-Type": "application/javascript; charset=utf-8" };
+
+// The step's real shell and curl, against a server that answers like Vercel:
+// without the project's secret, a redirect to the login page; for a missing app
+// file, a 200 with the app page.
+async function runStagingSmoke({
+  appSecret = "app-secret",
+  siteSecret = "site-secret",
+  edit = () => {},
+} = {}) {
+  const pages = {
+    "/app/": [html, appPage],
+    "/app/main-1A2B.js": [script, "boot()"],
+    "/site/": [html, sitePage],
+    "/health": [{}, "{}"],
+  };
+  edit(pages);
+  const expectedSecret = { app: "app-secret", site: "site-secret" };
+  const server = createServer((request, response) => {
+    const secret = expectedSecret[request.url.split("/")[1]];
+    const [headers, body] =
+      secret && request.headers["x-vercel-protection-bypass"] !== secret
+        ? [{ Location: "https://vercel.com/login" }]
+        : (pages[request.url] ?? pages["/app/"]);
+    response.writeHead(headers.Location ? 302 : 200, headers).end(body);
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const values = {
+    "github.token": "",
+    "steps.deployments.outputs.frontend_url": `${origin}/app`,
+    "steps.deployments.outputs.landing_url": `${origin}/site`,
+    "secrets.VERCEL_AUTOMATION_BYPASS_SECRET_FRONTEND": appSecret,
+    "secrets.VERCEL_AUTOMATION_BYPASS_SECRET_LANDING": siteSecret,
+  };
+  const directory = mkdtempSync(join(tmpdir(), "staging-smoke-"));
+  try {
+    writeFileSync(join(directory, "gh"), providerFixture, { mode: 0o755 });
+    writeFileSync(join(directory, "world.json"), "{}");
+    const env = {
+      ...isolatedEnv,
+      ...Object.fromEntries(
+        smokeEnv.map(([, name, expression]) => [name, values[expression]]),
+      ),
+      PATH: `${directory}:${isolatedEnv.PATH}`,
+      RUNNER_TEMP: directory,
+      PREVIEW_BACKEND_HEALTH_URL: `${origin}/health`,
+      GITHUB_REPOSITORY: "neogenz/pulpe",
+      GITHUB_SHA: "a".repeat(40),
+    };
+    return await new Promise((resolve) => {
+      execFile(
+        "bash",
+        ["-c", smokeScript],
+        { env, timeout: 20000 },
+        (error, stdout, stderr) =>
+          resolve({ status: error ? error.code : 0, output: stdout + stderr }),
+      );
+    });
+  } finally {
+    server.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test("staging smoke passes on the real app and site", async () => {
+  const { status, output } = await runStagingSmoke();
+  assert.equal(status, 0, output);
+});
+
+for (const [name, scenario, reason] of [
+  [
+    "the app behind Vercel's login",
+    { appSecret: "" },
+    /Vercel asked for a login instead of serving \S+\/app\/:/,
+  ],
+  [
+    "the site behind Vercel's login",
+    { siteSecret: "app-secret" },
+    /Vercel asked for a login instead of serving \S+\/site\/:/,
+  ],
+  [
+    "an app that redirects to the production one",
+    {
+      edit: (pages) => {
+        pages["/production/"] = pages["/app/"];
+        pages["/app/"] = [{ Location: "/production/" }];
+      },
+    },
+    /\/app\/ answered without <pulpe-root/,
+  ],
+  [
+    "a page that is not the app",
+    { edit: (pages) => (pages["/app/"] = pages["/site/"]) },
+    /\/app\/ answered without <pulpe-root/,
+  ],
+  [
+    "a page that is not the site",
+    { edit: (pages) => (pages["/site/"] = pages["/app/"]) },
+    /\/site\/ answered without name="application-name" content="Pulpe"/,
+  ],
+  [
+    "an app page that names no script",
+    { edit: (pages) => (pages["/app/"] = [html, "<pulpe-root>"]) },
+    /the app page names no main script/,
+  ],
+  [
+    "an app page whose script is missing",
+    { edit: (pages) => delete pages["/app/main-1A2B.js"] },
+    /main-1A2B\.js answered without content-type: application\/javascript/,
+  ],
+]) {
+  test(`staging smoke rejects ${name}`, async () => {
+    const { status, output } = await runStagingSmoke(scenario);
+    assert.notEqual(status, 0, output);
+    assert.match(output, reason);
   });
 }

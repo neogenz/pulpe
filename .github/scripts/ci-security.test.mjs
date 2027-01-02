@@ -110,7 +110,7 @@ test("release jobs read secrets only inside their protected environment", () => 
       if (body.includes("secrets."))
         assert.match(
           body,
-          new RegExp(`^ {4}environment: ${environment}$`, "m"),
+          new RegExp(`^ {4}environment:(\\n {6}name:)? ${environment}$`, "m"),
           `${file}: ${name}`,
         );
 });

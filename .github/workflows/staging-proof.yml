@@ -25,6 +25,11 @@ jobs:
     name: ✅ Staging Ready (shadow)
     runs-on: ubuntu-latest
     timeout-minutes: 55
+    # Holds the secrets of the smoke test. Without `deployment: false`, GitHub
+    # would show every push to main as deployed to production.
+    environment:
+      name: production
+      deployment: false
     outputs:
       release_branch: ${{ steps.canonical.outputs.head_ref }}
     env:
@@ -374,11 +379,33 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FRONTEND_URL: ${{ steps.deployments.outputs.frontend_url }}
+          FRONTEND_BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET_FRONTEND }}
           LANDING_URL: ${{ steps.deployments.outputs.landing_url }}
+          LANDING_BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET_LANDING }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --location --max-time 20 "$FRONTEND_URL/" >/dev/null
-          curl --fail --silent --show-error --location --max-time 20 "$LANDING_URL/" >/dev/null
+          answer="$RUNNER_TEMP/answer"
+
+          # A 200 proves nothing: Vercel's login page answers 200, and vercel.json
+          # serves the app page for any missing file. So no redirect is followed,
+          # and each answer must carry a mark that only the real one has.
+          require_mark() {
+            local bypass="$1" url="$2" mark="$3"
+            curl --fail --silent --show-error --max-time 20 --include --header "x-vercel-protection-bypass: $bypass" --output "$answer" "$url"
+            if grep -qi '^location: https://vercel\.com/' "$answer"; then
+              echo "::error::Vercel asked for a login instead of serving $url: its bypass secret is missing or wrong, see docs/DEPLOYMENT.md#github-actions-secrets"
+              return 1
+            fi
+            if ! grep -qiF "$mark" "$answer"; then
+              echo "::error::$url answered without $mark"
+              return 1
+            fi
+          }
+
+          require_mark "$FRONTEND_BYPASS" "$FRONTEND_URL/" '<pulpe-root'
+          entry=$(sed -n 's/.*src="\(main-[^"]*\)".*/\1/p' "$answer")
+          require_mark "$FRONTEND_BYPASS" "$FRONTEND_URL/${entry:?the app page names no main script}" 'content-type: application/javascript'
+          require_mark "$LANDING_BYPASS" "$LANDING_URL/" 'name="application-name" content="Pulpe"'
           curl --fail --silent --show-error --location --max-time 20 "$PREVIEW_BACKEND_HEALTH_URL" >/dev/null
           current_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
           test "$current_sha" = "$GITHUB_SHA"
