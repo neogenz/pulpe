@@ -75,6 +75,9 @@ Run this before modifying release files. A failed check stops the workflow witho
    grep -qx PULPE_RELEASE_APP_ID <<< "$SECRET_NAMES"
    grep -qx PULPE_RELEASE_APP_PRIVATE_KEY <<< "$SECRET_NAMES"
    grep -qx RAILWAY_PRODUCTION_TOKEN <<< "$SECRET_NAMES"
+   PRODUCTION_SECRETS=$(gh secret list --repo neogenz/pulpe --env production --json name --jq '.[].name')
+   grep -qx VERCEL_AUTOMATION_BYPASS_SECRET_FRONTEND <<< "$PRODUCTION_SECRETS"
+   grep -qx VERCEL_AUTOMATION_BYPASS_SECRET_LANDING <<< "$PRODUCTION_SECRETS"
    gh api repos/neogenz/pulpe/environments/production \
      --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length == 0' \
      | grep -qx true

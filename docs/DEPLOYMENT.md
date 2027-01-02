@@ -360,6 +360,10 @@ borné au slug réel de l’équipe propriétaire, puis le consigner ici.
 | `PULPE_RELEASE_APP_ID`          | GitHub App ID            | Advances `production`, tags releases, opens the Expo patch PR |
 | `PULPE_RELEASE_APP_PRIVATE_KEY` | GitHub App private key   | Creates short-lived release tokens                         |
 | `RAILWAY_PRODUCTION_TOKEN`      | Railway project token    | Verifies the active production SHA                         |
+| `VERCEL_AUTOMATION_BYPASS_SECRET_FRONTEND` | Bypass secret of the Vercel project `pulpe-frontend` | Staging proof: reads the app behind Vercel's login |
+| `VERCEL_AUTOMATION_BYPASS_SECRET_LANDING` | Bypass secret of the Vercel project `pulpe-landing` | Staging proof: reads the site behind Vercel's login |
+
+The two bypass secrets belong to the `production` environment. Create each one in its Vercel project, under **Settings > Deployment Protection > Protection Bypass for Automation**. Without a valid one, the staging proof fails and a release stops there.
 
 See [MONITORING.md](./MONITORING.md) for what each release publishes to PostHog.
 
