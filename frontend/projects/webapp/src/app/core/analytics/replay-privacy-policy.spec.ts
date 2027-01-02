@@ -23,7 +23,7 @@ import { REPLAY_MASKED_ATTRIBUTES } from './posthog-privacy-config';
 // or something the user typed. It judges by the name of what is rendered, so a
 // value hidden behind a neutral name still needs a human eye.
 const PRIVATE_WORDS =
-  /^(amounts?|annotation|balance|consumed|description|emails?|emoji|gap|initial|message|money|names?|query|remaining|sentence|signed|tags?|term|title|totals?|verdict)$/;
+  /^(amounts?|annotation|balance|consumed|description|emails?|emoji|gap|glyph|initial|message|money|names?|query|remaining|sentence|signed|tags?|term|title|totals?|verdict)$/;
 // `monthName` is public, `monthTotal` is not.
 const AMOUNT_WORDS =
   /^(amounts?|balance|consumed|gap|money|remaining|totals?)$/;

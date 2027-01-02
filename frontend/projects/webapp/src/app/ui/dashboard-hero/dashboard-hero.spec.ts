@@ -156,6 +156,25 @@ describe('DashboardHero', () => {
     expect(fixture.nativeElement.textContent).toContain('€');
   });
 
+  it('should roll the headline amount when it changes, and no other', () => {
+    fixture.componentRef.setInput('available', 5000);
+    fixture.componentRef.setInput('remaining', 4400);
+    fixture.componentRef.setInput('realizedExpenses', 600);
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('remaining', 4200);
+    fixture.componentRef.setInput('realizedExpenses', 800);
+    fixture.detectChanges();
+
+    const rolling: HTMLElement[] = [
+      ...fixture.nativeElement.querySelectorAll('[data-replaced]'),
+    ];
+    expect(rolling).toHaveLength(1);
+    expect(
+      rolling[0].closest('[data-testid="hero-remaining-amount"]'),
+    ).not.toBeNull();
+  });
+
   it('should call the month over budget once more has gone out than came in', () => {
     fixture.componentRef.setInput('available', 1000);
     fixture.componentRef.setInput('expenses', 1200);
