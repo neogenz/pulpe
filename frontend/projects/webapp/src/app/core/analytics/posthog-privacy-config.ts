@@ -14,6 +14,8 @@ export const REPLAY_MASKED_ATTRIBUTES: ReadonlySet<string> = new Set([
   'aria-valuemin',
   'aria-valuenow',
   'aria-valuetext',
+  'data-drawn',
+  'data-replaced',
   'data-testid',
   'label',
   'max',

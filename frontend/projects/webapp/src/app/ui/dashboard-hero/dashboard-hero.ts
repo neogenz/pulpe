@@ -98,6 +98,7 @@ let heroInstanceCount = 0;
             data-testid="hero-remaining-amount"
           >
             <pulpe-amount
+              rollOnChange
               [value]="displayedRemaining()"
               [currency]="currency()"
             />
